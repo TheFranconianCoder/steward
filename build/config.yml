@@ -1,0 +1,36 @@
+version: '3'
+
+info:
+  companyName: "The Franconian Coder"
+  productName: "Steward"
+  productIdentifier: "io.github.thefranconiancoder.steward"
+  description: "Local package manager for mise with Portier awareness"
+  version: "0.1.0"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 500
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - frontend
+      - bin
+      - internal/infrastructure/web/dist
+    file:
+      - .DS_Store
+      - .gitignore
+      - .gitkeep
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build:dev
+      type: blocking
+    - cmd: wails3 task common:dev:frontend
+      type: background
+    - cmd: ./bin/steward --gui
+      type: primary
+      exit_policy: shutdown

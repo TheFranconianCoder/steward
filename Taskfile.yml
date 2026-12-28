@@ -1,0 +1,261 @@
+version: '3'
+
+vars:
+  VERSION: '{{.VERSION | default "0.1.0"}}'
+
+env:
+  CGO_ENABLED: '0'
+  WAILS_PUREGO: '1'
+
+tasks:
+  generate:bindings:
+    desc: Generate Wails TypeScript bindings in frontend/bindings
+    cmds:
+      - wails3 generate bindings -ts -i -clean=true -f '-tags=production,purego,nofakecgo' ./cmd/steward
+
+  generate:icons:
+    desc: Generate Windows .ico and macOS .icns from internal/infrastructure/web/assets/appicon.png
+    cmds:
+      - mkdir -p build/windows build/darwin
+      - wails3 generate icons -input internal/infrastructure/web/assets/appicon.png -windowsfilename build/windows/icon.ico -macfilename build/darwin/icons.icns
+
+  frontend:
+    desc: Generate bindings and build the Svelte frontend
+    deps: [generate:bindings]
+    dir: frontend
+    env:
+      CI: 'true'
+    cmds:
+      - mkdir -p ../internal/infrastructure/web/dist
+      - find ../internal/infrastructure/web/dist -mindepth 1 ! -name .gitkeep -delete
+      - pnpm install
+      - pnpm build
+
+  build:
+    desc: Build bin/steward with the lazy purego Wails backend
+    deps: [frontend]
+    cmds:
+      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X main.Version={{.VERSION}}" -o bin/steward ./cmd/steward
+
+  build:windows:
+    desc: Build a Windows executable with embedded icon and manifest (GOARCH defaults to amd64)
+    deps: [frontend, generate:icons]
+    vars:
+      GOARCH: '{{.GOARCH | default "amd64"}}'
+    env:
+      GOOS: windows
+      GOARCH: '{{.GOARCH}}'
+    cmds:
+      - wails3 generate syso -arch {{.GOARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -out wails_windows_{{.GOARCH}}.syso
+      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui -X main.Version={{.VERSION}}" -o bin/steward-windows-{{.GOARCH}}.exe ./cmd/steward
+      - rm -f wails_windows_{{.GOARCH}}.syso
+
+  package:linux:
+    desc: Build a Linux release binary in bin/steward-linux-<arch>
+    deps: [frontend]
+    vars:
+      GOARCH: '{{.GOARCH | default "amd64"}}'
+    env:
+      GOOS: linux
+      GOARCH: '{{.GOARCH}}'
+    cmds:
+      - go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X main.Version={{.VERSION}}" -o bin/steward-linux-{{.GOARCH}} ./cmd/steward
+
+  package:macos:
+    desc: Build bin/Steward.app for macOS (GOARCH=universal, arm64 or amd64)
+    deps: [frontend, generate:icons]
+    vars:
+      GOARCH: '{{.GOARCH | default "universal"}}'
+    cmds:
+      - rm -rf bin/Steward.app
+      - mkdir -p bin/Steward.app/Contents/MacOS bin/Steward.app/Contents/Resources
+      - |
+        if [ "{{.GOARCH}}" = "universal" ]; then
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X main.Version={{.VERSION}}" -o bin/steward-darwin-arm64 ./cmd/steward
+          GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X main.Version={{.VERSION}}" -o bin/steward-darwin-amd64 ./cmd/steward
+          wails3 tool lipo -output bin/Steward.app/Contents/MacOS/steward -input bin/steward-darwin-arm64 -input bin/steward-darwin-amd64
+          rm -f bin/steward-darwin-arm64 bin/steward-darwin-amd64
+        else
+          GOOS=darwin GOARCH={{.GOARCH}} CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false -ldflags="-w -s -X main.Version={{.VERSION}}" -o bin/Steward.app/Contents/MacOS/steward ./cmd/steward
+        fi
+      - cp build/darwin/icons.icns bin/Steward.app/Contents/Resources/icons.icns
+      - sed "s/__VERSION__/{{.VERSION}}/g" build/darwin/Info.plist.in > bin/Steward.app/Contents/Info.plist
+      - |
+        if [ "$(uname -s)" = "Darwin" ] && command -v codesign >/dev/null 2>&1; then
+          xattr -cr bin/Steward.app
+          codesign --force --deep --sign - bin/Steward.app
+          codesign --verify --deep --strict bin/Steward.app
+        fi
+
+  package:macos:zip:
+    desc: Build Steward.app and archive it as bin/steward-darwin-<arch>.zip
+    deps:
+      - task: package:macos
+        vars:
+          GOARCH: '{{.GOARCH | default "universal"}}'
+    vars:
+      GOARCH: '{{.GOARCH | default "universal"}}'
+    cmds:
+      - |
+        set -e
+        archive="bin/steward-darwin-{{.GOARCH}}.zip"
+        rm -f "$archive"
+        if command -v ditto >/dev/null 2>&1; then
+          ditto -c -k --sequesterRsrc --keepParent bin/Steward.app "$archive"
+        elif command -v zip >/dev/null 2>&1; then
+          (cd bin && zip -qr "steward-darwin-{{.GOARCH}}.zip" Steward.app)
+        else
+          python3 - "$archive" <<'PY'
+        import os
+        import sys
+        import zipfile
+
+        archive = sys.argv[1]
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+            for root, dirs, files in os.walk("bin/Steward.app"):
+                for name in sorted(dirs) + sorted(files):
+                    full = os.path.join(root, name)
+                    zf.write(full, os.path.relpath(full, "bin"))
+        PY
+        fi
+
+  release:checksums:
+    desc: Write bin/SHA256SUMS for release artifacts in bin
+    cmds:
+      - |
+        set -e
+        cd bin
+        rm -f SHA256SUMS
+        files=""
+        for f in steward-linux-* steward-windows-*.exe steward-darwin-*.zip; do
+          if [ -f "$f" ]; then
+            files="$files $f"
+          fi
+        done
+        if [ -z "$files" ]; then
+          echo "no release artifacts found in bin/" >&2
+          exit 1
+        fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          sha256sum $files > SHA256SUMS
+        else
+          shasum -a 256 $files > SHA256SUMS
+        fi
+
+  run:
+    desc: Build and start Steward in the foreground
+    deps: [build]
+    cmds:
+      - ./bin/steward --foreground
+
+  build:dev:
+    desc: Build a development binary for wails3 dev
+    deps: [generate:bindings]
+    cmds:
+      - mkdir -p internal/infrastructure/web/dist
+      - test -f internal/infrastructure/web/dist/index.html || printf '<!doctype html><html><body></body></html>' > internal/infrastructure/web/dist/index.html
+      - go build -tags "purego,nofakecgo" -buildvcs=false -gcflags=all="-l" -ldflags="-X main.Version={{.VERSION}}" -o bin/steward ./cmd/steward
+
+  dev:
+    desc: Run Steward in Wails dev mode with hot reload on a free Vite port
+    vars:
+      DEV_PORT:
+        sh: node frontend/scripts/free-port.mjs
+    cmds:
+      - wails3 dev --port {{.DEV_PORT}}
+
+  common:dev:frontend:
+    desc: Run the Vite frontend dev server for Wails dev
+    dir: frontend
+    env:
+      CI: 'true'
+    cmds:
+      - pnpm install
+      - pnpm dev --port ${WAILS_VITE_PORT:-9245} --strictPort
+
+  dev:frontend:
+    desc: Run the Vite frontend dev server
+    dir: frontend
+    cmds:
+      - pnpm dev
+
+  frontend:lint:
+    desc: Lint the Svelte frontend independently of the build (fails on warnings)
+    deps: [generate:bindings]
+    dir: frontend
+    env:
+      CI: 'true'
+    cmds:
+      - pnpm lint
+
+  web:check:
+    desc: Type-check the Svelte frontend
+    dir: frontend
+    env:
+      CI: 'true'
+    cmd: pnpm check
+
+  format:go:
+    desc: Format Go code with gofumpt
+    cmd: gofumpt -w .
+
+  format:
+    desc: Format Go code with gofumpt
+    cmds:
+      - task: format:go
+
+  format:check:
+    desc: Fail when a Go file is not gofumpt-clean
+    cmds:
+      - test -z "$(gofumpt -l .)" || { gofumpt -l .; echo "run task format:go"; exit 1; }
+
+  lint:go:
+    desc: Run golangci-lint
+    cmd: golangci-lint run
+
+  lint:
+    desc: Run golangci-lint
+    cmds:
+      - task: lint:go
+
+  lint-fix:go:
+    desc: Tidy and update Go modules and auto-fix Go lint issues
+    cmds:
+      - go mod tidy
+      - go get -u ./...
+      - golangci-lint run --fix
+
+  lint:go:fix:
+    desc: Auto-fix Go lint issues (alias for lint-fix:go)
+    cmds:
+      - task: lint-fix:go
+
+  modernize:
+    desc: Update Go code to use newer APIs
+    cmd: go fix -tags "production,purego,nofakecgo" ./...
+
+  test:go:
+    desc: Run Go tests with the Wails purego build tags
+    cmd: go test -tags "production,purego,nofakecgo" ./...
+
+  check:
+    desc: Run the full quality gate (format, lint, vet, tests, frontend check)
+    deps: [generate:bindings]
+    cmds:
+      - task: format:check
+      - task: lint:go
+      - go vet -tags "production,purego,nofakecgo" ./...
+      - task: test:go
+      - task: web:check
+
+  audit:
+    desc: Supply-chain scan (SBOM + vulnerabilities + licenses)
+    cmds:
+      - syft dir:. --exclude './.git/**' --exclude './bin/**' -o cyclonedx-json=sbom.json
+      - defer: rm -f sbom.json
+      - grype sbom.json
+      - grant check sbom.json
+
+  hooks:
+    desc: Install Git hooks via lefthook
+    cmd: lefthook install

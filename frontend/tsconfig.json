@@ -1,0 +1,38 @@
+{
+    "extends": "@tsconfig/svelte/tsconfig.json",
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "strict": true,
+        "verbatimModuleSyntax": true,
+        "isolatedModules": true,
+        "skipLibCheck": true,
+        "noEmit": true,
+        "types": [
+            "svelte",
+            "vite/client",
+            "node"
+        ],
+        "allowJs": true,
+        "checkJs": false,
+        "paths": {
+            "tool-roll": [
+                "../../tool-roll/src/lib/index.ts"
+            ],
+            "tool-roll/style.css": [
+                "../../tool-roll/src/lib/styles/tool-roll.css"
+            ]
+        }
+    },
+    "include": [
+        "src/**/*.ts",
+        "src/**/*.svelte",
+        "vite.config.ts"
+    ],
+    "contentMappers": [
+        {
+            "package": "@sveltejs/ts-content-mapper"
+        }
+    ]
+}
