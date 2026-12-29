@@ -47,7 +47,7 @@ Without Task installed:
 ```bash
 cd frontend && pnpm install && pnpm build && cd ..
 CGO_ENABLED=0 go build -tags "production,purego,nofakecgo" -trimpath -buildvcs=false \
-  -ldflags="-w -s -X main.Version=0.1.0" -o bin/steward ./cmd/steward
+  -ldflags="-w -s -X main.Version=0.2.0" -o bin/steward ./cmd/steward
 ```
 
 ### Development with hot reload

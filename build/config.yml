@@ -5,7 +5,7 @@ info:
   productName: "Steward"
   productIdentifier: "io.github.thefranconiancoder.steward"
   description: "Local package manager for mise with Portier awareness"
-  version: "0.1.0"
+  version: "0.2.0"
 
 dev_mode:
   root_path: .
