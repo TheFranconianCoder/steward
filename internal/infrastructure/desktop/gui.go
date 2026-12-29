@@ -70,13 +70,19 @@ func RunGUI(opts GUIOptions) {
 		}
 	}
 
+	savedState := loadWindowState()
+	startState := application.WindowStateNormal
+	if savedState.Maximized {
+		startState = application.WindowStateMaximised
+	}
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Steward",
-		Width:            1220,
-		Height:           820,
+		Width:            1280,
+		Height:           860,
 		MinWidth:         750,
 		MinHeight:        620,
 		Frameless:        true,
+		StartState:       startState,
 		BackgroundColour: application.NewRGB(12, 15, 19),
 		URL:              "/",
 		Mac: application.MacWindow{
@@ -85,6 +91,7 @@ func RunGUI(opts GUIOptions) {
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
 	})
+	trackWindowState(window, savedState)
 
 	ready := make(chan struct{})
 	var readyOnce sync.Once

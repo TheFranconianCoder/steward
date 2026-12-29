@@ -15,15 +15,7 @@
             "node"
         ],
         "allowJs": true,
-        "checkJs": false,
-        "paths": {
-            "tool-roll": [
-                "../../tool-roll/src/lib/index.ts"
-            ],
-            "tool-roll/style.css": [
-                "../../tool-roll/src/lib/styles/tool-roll.css"
-            ]
-        }
+        "checkJs": false
     },
     "include": [
         "src/**/*.ts",

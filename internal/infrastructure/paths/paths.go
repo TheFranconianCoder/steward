@@ -47,6 +47,11 @@ func UpdateStateFile() string {
 	return filepath.Join(StateDir(), "updates.json")
 }
 
+// WindowStateFile returns the JSON file that remembers the window state.
+func WindowStateFile() string {
+	return filepath.Join(StateDir(), "window.json")
+}
+
 // LogFile returns the log file written when the Linux tray is detached from
 // a terminal.
 func LogFile() string {

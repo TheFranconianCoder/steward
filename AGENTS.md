@@ -4,7 +4,7 @@
 
 - **Language**: Go 1.27, Wails v3 desktop app with Svelte 5 frontend
 - **Desktop**: sibling Wails fork via `replace github.com/wailsapp/wails/v3 => ../wails/v3`, purego backend (`production,purego,nofakecgo` tags)
-- **Frontend**: Vite, Svelte, Tool Roll (`file:../../tool-roll`), Wails TypeScript bindings generated into `frontend/bindings`
+- **Frontend**: Vite, Svelte, Tool Roll (released dependency pinned to `github:TheFranconianCoder/tool-roll#v0.6.2`; Vite `serve` aliases the sibling `../tool-roll` checkout), Wails TypeScript bindings generated into `frontend/bindings`
 - **Package manager**: mise manages tools Steward supervises; Steward itself is installed and updated from GitHub Releases only
 - **Embedding**: `internal/infrastructure/web` embeds the built frontend from `internal/infrastructure/web/dist` plus tray/app icons from `internal/infrastructure/web/assets`
 
@@ -37,7 +37,7 @@
   - `controller/wails`: Wails-bound `StewardService`; maps view-model requests to feature use cases, holds UI operation locks, and delegates response shaping to the presenter. For actions returning a snapshot (register tool in Portier, install self-update), the controller calls the owning feature use case and then fetches the refreshed snapshot from `mise`; the presenter composes the view model. Trivial UI-only actions such as opening an external URL use a narrow injected browser port.
   - `presenter/wails`: view models with JSON tags and mapping from feature results.
   - `gateway/*`: filesystem, CLI, GitHub, system, GUI-event, Wails-updater, and feature-bridge gateways. Bridge gateways in `gateway/feature/` implement ports declared by consuming features and translate boundary types. An adapter may source data from another feature or from a shared gateway such as `misecli`; the consuming feature never knows.
-- **Infrastructure** (`internal/infrastructure/*`): the Clean Architecture outer ring ("Frameworks & Drivers"): `desktop` (Wails GUI process, child-process supervisor, macOS reopen, AppUserModelID, terminal detach, Linux desktop entry), `web` (embedded frontend and icons), `ipc`, `autostart`, `openurl`, `paths`, `runner`, `atomicfile`. Infrastructure must not import features, adapters, or app packages.
+- **Infrastructure** (`internal/infrastructure/*`): the Clean Architecture outer ring ("Frameworks & Drivers"): `desktop` (Wails GUI process, child-process supervisor, macOS reopen, AppUserModelID, terminal detach, Linux desktop entry, local `window.json` maximized-state persistence), `web` (embedded frontend and icons), `ipc`, `autostart`, `openurl`, `paths`, `runner`, `atomicfile`. Infrastructure must not import features, adapters, or app packages.
 - **Composition Root** (`cmd/steward`, `internal/app`): the only packages that wire concrete features, use cases, adapters, and infrastructure together. `internal/app` also owns tray lifecycle/startup; it is not an architecture layer.
 - Feature entities and result models carry no JSON/YAML/TOML or Wails serialization tags. Adapters/gateways own external and persisted formats and map them explicitly at the boundary.
 - `internal/app/architecture_test.go` enforces that all feature packages import only the standard library. Add ports/adapters instead of weakening it.

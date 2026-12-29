@@ -14,7 +14,7 @@ Steward runs as a lightweight tray supervisor and opens its Wails GUI in a separ
 - **Portier** — shows daemon/app status, opens apps through their stable loopback URL, edits `config.yaml` and app manifests under `apps/*.yaml`, and offers installation through mise's github backend when Portier is absent.
 - **Steward config** — `~/.config/steward/config.toml`. Without a config file the GUI opens on first start and a default config is created. Includes `auto_start` to register Steward for login autostart.
 - **Navigation history** — the mouse back and forward buttons move through visited views and open dialogs; unsaved mise or Portier changes prompt before a page is left.
-- **Tool Roll UI** — the frontend is built with the sibling `tool-roll` Svelte component library, including its Inter Variable and Fira Code typography loaded through Tool Roll's stylesheet. App text is non-selectable by default; add Tool Roll's `tr-selectable` class to copyable regions (inputs stay selectable automatically). Native browser alerts/dialogs are forbidden; confirmations use Tool Roll `ConfirmDialog` and feedback uses `Alert`/`toast`. Badges follow Tool Roll's semantic style definition (see Tool Roll README): sans uppercase for status/classification labels, mono only for literal identifiers/versions, and fixed tone meanings for neutral, integration, success, warning, danger, and pending-action states. Plain versions/paths stay `tr-mono` text, not badges.
+- **Tool Roll UI** — the frontend is built with the released `tool-roll` package (pinned to `v0.6.2`), including its Inter Variable and Fira Code typography loaded through Tool Roll's stylesheet. App text is non-selectable by default; add Tool Roll's `tr-selectable` class to copyable regions (inputs stay selectable automatically). Native browser alerts/dialogs are forbidden; confirmations use Tool Roll `ConfirmDialog` and feedback uses `Alert`/`toast`. Badges follow Tool Roll's semantic style definition (see Tool Roll README): sans uppercase for status/classification labels, mono only for literal identifiers/versions, and fixed tone meanings for neutral, integration, success, warning, danger, and pending-action states. Plain versions/paths stay `tr-mono` text, not badges.
 
 ## Requirements
 
@@ -57,7 +57,7 @@ wails3 dev
 # or: task dev
 ```
 
-`wails3 dev` uses `build/config.yml`, builds `bin/steward` without the `production` tag so the Wails dev asset proxy talks to the Vite dev server, and runs the GUI directly (`bin/steward --gui`). Frontend changes hot-reload through Vite; Go changes rebuild and restart the GUI. The official `wails3` CLI (v3.2.0) defaults to CGO on Linux/macOS, so `mise.toml` sets `WAILS_PUREGO=1` to opt into the purego backend and have `wails3 build/package/dev` inject the `purego` build tag; `CGO_ENABLED=0` keeps direct `go build`/`go test` commands CGO-free as well (those still need the explicit `purego` tag, which the Taskfile passes). The frontend currently points at the sibling `../tool-roll` checkout (`file:../../tool-roll` plus Vite aliases), so local Tool Roll changes are picked up immediately. Run `task build` to restore the production binary afterwards.
+`wails3 dev` uses `build/config.yml`, builds `bin/steward` without the `production` tag so the Wails dev asset proxy talks to the Vite dev server, and runs the GUI directly (`bin/steward --gui`). Frontend changes hot-reload through Vite; Go changes rebuild and restart the GUI. The official `wails3` CLI (v3.2.0) defaults to CGO on Linux/macOS, so `mise.toml` sets `WAILS_PUREGO=1` to opt into the purego backend and have `wails3 build/package/dev` inject the `purego` build tag; `CGO_ENABLED=0` keeps direct `go build`/`go test` commands CGO-free as well (those still need the explicit `purego` tag, which the Taskfile passes). Production builds pin `github:TheFranconianCoder/tool-roll#v0.6.2`; Vite `serve` aliases the sibling `../tool-roll` checkout so local Tool Roll changes are picked up immediately during development. Run `task build` to restore the production binary afterwards.
 
 ## Installation
 
@@ -103,7 +103,7 @@ Quit Steward from the tray menu first. Remove the platform integration and the i
 #### Linux
 
 ```bash
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/steward.desktop"
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/io.github.thefranconiancoder.steward.desktop"
 rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/io.github.thefranconiancoder.steward.desktop"
 rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps/io.github.thefranconiancoder.steward.png"
 rm -f "$HOME/.local/bin/steward"
@@ -173,6 +173,7 @@ The Wails GitHub provider picks the asset by platform/arch tokens in the filenam
 | --- | --- | --- |
 | Steward config | `~/.config/steward/config.toml` | `STEWARD_CONFIG_DIR` |
 | Update state cache | `~/.local/state/steward/updates.json` | `STEWARD_STATE_DIR` |
+| Window state | `~/.local/state/steward/window.json` | `STEWARD_STATE_DIR` |
 | Detached Linux log | `~/.local/state/steward/steward.log` | `STEWARD_STATE_DIR` |
 | mise local configs | `~/.config/mise/config.toml`, `conf.d/*.toml` | `MISE_CONFIG_DIR` |
 | Portier config/apps | `~/.config/portier/config.yaml`, `apps/*.yaml` | `PORTIER_CONFIG_DIR` |
@@ -187,9 +188,9 @@ Steward follows Clean Architecture with isolated concrete features, ports declar
 - `internal/features/{appconfig,environment,mise,miseconfig,portier,updates}` are concrete features with Entities, Use Cases and outgoing ports. They import only their own package and the Go standard library. A feature that needs something from another feature declares only the interface it needs; the origin is irrelevant. There is no central application or `packages` use-case layer.
 - `internal/adapters/controller/wails` is the Wails-bound `StewardService`; `presenter/wails` maps use-case outputs to view models; `gateway/*` contains filesystem, mise/Portier CLI, GitHub, system, GUI-event, Wails-updater and feature-bridge gateways. Feature bridges live in `gateway/feature/` and implement ports declared by consuming features, translating between source and target types (for example `mise_for_updates`, `mise_for_portier`, `updates_for_mise`, `portier_for_mise`, `mise_for_environment`, `portier_for_environment`, `updates_for_environment`). They are injected at the composition root.
 - `internal/infrastructure/*` is the outer Frameworks & Drivers ring: desktop integration (Wails GUI process, GUI child supervision, macOS reopen handling, terminal detach, Linux desktop entry), embedded web assets, IPC, autostart, URL opening, paths, command runner and atomic file writing.
-- `internal/infrastructure/desktop` configures Wails' native `app.Updater` with the GitHub Releases provider and `WindowNone`; `internal/app` binds the Wails updater gateway. The self-update use case drives check/download/install and restart, while the controller refreshes the package snapshot for the UI. The tray closes its IPC endpoint before the helper relaunches so the new tray can bind cleanly.
+- `internal/infrastructure/desktop` configures Wails' native `app.Updater` with the GitHub Releases provider and `WindowNone`; `internal/app` binds the Wails updater gateway. The self-update use case drives check/download/install and restart, while the controller refreshes the package snapshot for the UI. The tray closes its IPC endpoint before the helper relaunches so the new tray can bind cleanly. The desktop package also stores only whether the GUI window was maximized in `window.json`, restores that flag via Wails `StartState`, and writes on actual maximize, unmaximize or restore transitions without persisting size or position.
 - `task generate:bindings` runs `wails3 generate bindings -ts -i ... ./cmd/steward` into `frontend/bindings`; `frontend/src/lib/api.ts` re-exports the generated `StewardService` plus the shared `errorText` helper, and `frontend/src/lib/models.ts` re-exports the generated presenter view models with UI normalization helpers.
-- `frontend/` is a Vite + Svelte 5 app using `tool-roll` components. Vite builds into `internal/infrastructure/web/dist`.
+- `frontend/` is a Vite + Svelte 5 app using the released `tool-roll` package. Vite builds into `internal/infrastructure/web/dist`.
 
 ## Development checks
 

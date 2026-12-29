@@ -11,6 +11,11 @@ import (
 	"strings"
 )
 
+const (
+	desktopEntryName       = "io.github.thefranconiancoder.steward.desktop"
+	legacyDesktopEntryName = "steward.desktop"
+)
+
 // Apply registers or removes Steward's autostart entry for the current user.
 // execPath is the resolved installed executable path.
 func Apply(enabled bool, execPath string) error {
@@ -22,10 +27,14 @@ func Apply(enabled bool, execPath string) error {
 		}
 		configHome = filepath.Join(home, ".config")
 	}
-	path := filepath.Join(configHome, "autostart", "steward.desktop")
+	dir := filepath.Join(configHome, "autostart")
+	path := filepath.Join(dir, desktopEntryName)
+	legacyPath := filepath.Join(dir, legacyDesktopEntryName)
 	if !enabled {
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("autostart: remove %s: %w", path, err)
+		for _, candidate := range []string{path, legacyPath} {
+			if err := os.Remove(candidate); err != nil && !os.IsNotExist(err) {
+				return fmt.Errorf("autostart: remove %s: %w", candidate, err)
+			}
 		}
 
 		return nil
@@ -58,7 +67,7 @@ Terminal=false
 `, quoteExec(execPath))
 	content := []byte(body)
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, content) {
-		return nil
+		return removeLegacyEntry(legacyPath)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("autostart: %w", err)
@@ -86,7 +95,19 @@ Terminal=false
 		return err
 	}
 
-	return os.Rename(tmpName, path)
+	if err := os.Rename(tmpName, path); err != nil {
+		return err
+	}
+
+	return removeLegacyEntry(legacyPath)
+}
+
+func removeLegacyEntry(path string) error {
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("autostart: remove %s: %w", path, err)
+	}
+
+	return nil
 }
 
 func quoteExec(path string) string {
