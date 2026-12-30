@@ -4,7 +4,7 @@
 
 - **Language**: Go 1.27, Wails v3 desktop app with Svelte 5 frontend
 - **Desktop**: sibling Wails fork via `replace github.com/wailsapp/wails/v3 => ../wails/v3`, purego backend (`production,purego,nofakecgo` tags)
-- **Frontend**: Vite, Svelte, Tool Roll (released dependency pinned to `github:TheFranconianCoder/tool-roll#v0.7.0`; Vite `serve` aliases the sibling `../tool-roll` checkout), Wails TypeScript bindings generated into `frontend/bindings`
+- **Frontend**: Vite, Svelte, Tool Roll (released dependency pinned to `github:TheFranconianCoder/tool-roll#v0.8.0`; Vite `serve` aliases the sibling `../tool-roll` checkout), Wails TypeScript bindings generated into `frontend/bindings`
 - **Package manager**: mise manages tools Steward supervises; Steward itself is installed and updated from GitHub Releases only
 - **Embedding**: `internal/infrastructure/web` embeds the built frontend from `internal/infrastructure/web/dist` plus tray/app icons from `internal/infrastructure/web/assets`
 

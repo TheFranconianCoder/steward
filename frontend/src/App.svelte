@@ -427,7 +427,6 @@
     </div>
 {:else}
     <AppLayout
-        class={snapshot.self.available ? 'app-layout--update' : ''}
         sidebarWidth="232px"
         padding="md"
         brandIcon="/appicon.svg"
@@ -440,6 +439,7 @@
         mobileNavLabel="Workspace"
         bind:theme={theme}
         onsettings={openSettings}
+        settingsMarker={snapshot.self.available}
         onthemechange={handleThemeChange}
         windowControls
         {maximized}
