@@ -13,7 +13,7 @@ import (
 )
 
 // Version is overridden at release build time with -ldflags "-X main.Version=...".
-var Version = "0.2.3"
+var Version = "0.2.4"
 
 func main() {
 	// Wails re-execs this binary with sentinel env vars to swap an update in
