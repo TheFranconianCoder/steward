@@ -1,7 +1,7 @@
 {
     "name": "steward-frontend",
     "private": true,
-    "version": "0.2.4",
+    "version": "0.2.5",
     "type": "module",
     "packageManager": "pnpm@11.13.1",
     "scripts": {
@@ -13,7 +13,7 @@
     },
     "dependencies": {
         "@wailsio/runtime": "3.1.0",
-        "tool-roll": "github:TheFranconianCoder/tool-roll#v0.8.0"
+        "tool-roll": "github:TheFranconianCoder/tool-roll#v0.8.1"
     },
     "devDependencies": {
         "@sveltejs/ts-content-mapper": "^0.2.2",
