@@ -96,13 +96,13 @@ func (u *UseCases) updateState() UpdateState {
 	return state
 }
 
-// CheckUpdates runs a fresh update check and returns the new snapshot.
+// CheckUpdates runs a fresh mise tool update check and returns the new snapshot.
 func (u *UseCases) CheckUpdates() (PackageSnapshot, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), u.updateTimeout)
 	defer cancel()
 	var state UpdateState
 	if u.deps.Updates != nil {
-		state = u.deps.Updates.Check(ctx)
+		state = u.deps.Updates.CheckTools(ctx)
 	} else {
 		state = UpdateState{Outdated: []Outdated{}}
 	}
@@ -153,7 +153,7 @@ func (u *UseCases) updateTools(tool string) (UpdateResult, error) {
 	defer checkCancel()
 	var state UpdateState
 	if u.deps.Updates != nil {
-		state = u.deps.Updates.Check(checkCtx)
+		state = u.deps.Updates.CheckTools(checkCtx)
 	} else {
 		state = UpdateState{Outdated: []Outdated{}}
 	}
@@ -231,14 +231,13 @@ func (u *UseCases) buildSnapshot(ctx context.Context, state UpdateState) Package
 
 	u.annotatePortierTools(ctx, snapshot.Tools)
 
+	// Count managed mise tool updates only; Steward's own release is exposed
+	// through Self and the Settings marker.
 	snapshot.UpdateCount = 0
 	for _, tool := range snapshot.Tools {
 		if tool.HasUpdate {
 			snapshot.UpdateCount++
 		}
-	}
-	if snapshot.Self.Available {
-		snapshot.UpdateCount++
 	}
 
 	return snapshot

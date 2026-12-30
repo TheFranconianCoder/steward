@@ -23,10 +23,11 @@ func (g *UpdatesForMise) LoadState() mise.UpdateState {
 	return mapToMiseUpdateState(g.updates.LoadState().Reconciled(g.version))
 }
 
-// Check runs a fresh update check and returns reconciled state. Checks started
-// through the GUI are user-requested and must bypass mise's remote cache.
-func (g *UpdatesForMise) Check(ctx context.Context) mise.UpdateState {
-	return mapToMiseUpdateState(g.updates.Check(ctx, true).Reconciled(g.version))
+// CheckTools runs a fresh mise tool update check and returns reconciled state.
+// Checks started through the GUI are user-requested and must bypass mise's
+// remote cache; Steward's self-update state is preserved.
+func (g *UpdatesForMise) CheckTools(ctx context.Context) mise.UpdateState {
+	return mapToMiseUpdateState(g.updates.CheckTools(ctx, true).Reconciled(g.version))
 }
 
 func mapToMiseUpdateState(state updates.State) mise.UpdateState {
@@ -42,6 +43,8 @@ func mapToMiseUpdateState(state updates.State) mise.UpdateState {
 			Notes:           state.Self.Notes,
 			PublishedAt:     state.Self.PublishedAt,
 			AssetName:       state.Self.AssetName,
+			LastCheck:       state.Self.LastCheck,
+			LastError:       state.Self.LastError,
 		},
 		LastError: state.LastError,
 	}

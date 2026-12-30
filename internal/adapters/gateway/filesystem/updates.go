@@ -34,14 +34,16 @@ type updateOutdatedFile struct {
 }
 
 type updateSelfFile struct {
-	ReleaseVerified bool   `json:"releaseVerified"`
-	Current         string `json:"current"`
-	Available       bool   `json:"available"`
-	Version         string `json:"version,omitempty"`
-	ReleaseURL      string `json:"releaseUrl,omitempty"`
-	Notes           string `json:"notes,omitempty"`
-	PublishedAt     string `json:"publishedAt,omitempty"`
-	AssetName       string `json:"assetName,omitempty"`
+	ReleaseVerified bool      `json:"releaseVerified"`
+	Current         string    `json:"current"`
+	Available       bool      `json:"available"`
+	Version         string    `json:"version,omitempty"`
+	ReleaseURL      string    `json:"releaseUrl,omitempty"`
+	Notes           string    `json:"notes,omitempty"`
+	PublishedAt     string    `json:"publishedAt,omitempty"`
+	AssetName       string    `json:"assetName,omitempty"`
+	LastCheck       time.Time `json:"lastCheck,omitempty"`
+	LastError       string    `json:"lastError,omitempty"`
 }
 
 type updateStateFile struct {
@@ -73,6 +75,8 @@ func (r UpdatesStateRepository) Load() updates.State {
 		Notes:           file.Self.Notes,
 		PublishedAt:     file.Self.PublishedAt,
 		AssetName:       file.Self.AssetName,
+		LastCheck:       file.Self.LastCheck,
+		LastError:       file.Self.LastError,
 	}
 	state.Outdated = make([]updates.Outdated, 0, len(file.Outdated))
 	for _, item := range file.Outdated {
@@ -106,6 +110,8 @@ func (r UpdatesStateRepository) Save(state updates.State) error {
 			Notes:           state.Self.Notes,
 			PublishedAt:     state.Self.PublishedAt,
 			AssetName:       state.Self.AssetName,
+			LastCheck:       state.Self.LastCheck,
+			LastError:       state.Self.LastError,
 		},
 		LastError: state.LastError,
 	}

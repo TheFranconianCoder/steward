@@ -37,9 +37,12 @@ type SelfStatus struct {
 	Notes           string
 	PublishedAt     string
 	AssetName       string
+	LastCheck       time.Time
+	LastError       string
 }
 
-// State is persisted to the per-user state directory.
+// State is persisted to the per-user state directory. LastCheck and LastError
+// describe the mise tool check; Self carries its own check metadata.
 type State struct {
 	LastCheck time.Time
 	Outdated  []Outdated

@@ -96,6 +96,8 @@ func PresentPackageSnapshot(snapshot mise.PackageSnapshot) PackageSnapshot {
 			Notes:           snapshot.Self.Notes,
 			PublishedAt:     snapshot.Self.PublishedAt,
 			AssetName:       snapshot.Self.AssetName,
+			LastCheck:       snapshot.Self.LastCheck,
+			LastError:       snapshot.Self.LastError,
 		},
 	}
 	for _, tool := range snapshot.Tools {

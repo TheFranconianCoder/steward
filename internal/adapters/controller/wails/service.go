@@ -143,11 +143,25 @@ func (s *StewardService) GetPackages() (presenter.PackageSnapshot, error) {
 	return presenter.PresentPackageSnapshot(snapshot), err
 }
 
-// CheckUpdates runs a fresh update check and returns the new snapshot.
+// CheckUpdates runs a fresh mise tool update check and returns the new snapshot.
 func (s *StewardService) CheckUpdates() (presenter.PackageSnapshot, error) {
 	s.opsMu.Lock()
 	defer s.opsMu.Unlock()
 	snapshot, err := s.mise.CheckUpdates()
+
+	return presenter.PresentPackageSnapshot(snapshot), err
+}
+
+// CheckSelfUpdate runs a fresh Steward release check and returns the refreshed
+// package snapshot. It is independent of the mise tool update check.
+func (s *StewardService) CheckSelfUpdate() (presenter.PackageSnapshot, error) {
+	s.opsMu.Lock()
+	defer s.opsMu.Unlock()
+	state := s.updates.CheckSelf(context.Background())
+	snapshot, err := s.mise.GetPackages()
+	if s.notifier != nil {
+		s.notifier.UpdatesAvailable(state.UpdateCount())
+	}
 
 	return presenter.PresentPackageSnapshot(snapshot), err
 }

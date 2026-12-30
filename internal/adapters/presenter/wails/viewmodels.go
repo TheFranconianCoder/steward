@@ -165,14 +165,16 @@ type ToolSource struct {
 
 // SelfStatus describes the running Steward binary and its update state.
 type SelfStatus struct {
-	ReleaseVerified bool   `json:"releaseVerified"`
-	Current         string `json:"current"`
-	Available       bool   `json:"available"`
-	Version         string `json:"version,omitempty"`
-	ReleaseURL      string `json:"releaseUrl,omitempty"`
-	Notes           string `json:"notes,omitempty"`
-	PublishedAt     string `json:"publishedAt,omitempty"`
-	AssetName       string `json:"assetName,omitempty"`
+	ReleaseVerified bool      `json:"releaseVerified"`
+	Current         string    `json:"current"`
+	Available       bool      `json:"available"`
+	Version         string    `json:"version,omitempty"`
+	ReleaseURL      string    `json:"releaseUrl,omitempty"`
+	Notes           string    `json:"notes,omitempty"`
+	PublishedAt     string    `json:"publishedAt,omitempty"`
+	AssetName       string    `json:"assetName,omitempty"`
+	LastCheck       time.Time `json:"lastCheck"`
+	LastError       string    `json:"lastError,omitempty"`
 }
 
 // PackageTool is one row in the package manager.

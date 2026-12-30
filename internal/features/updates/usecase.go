@@ -53,6 +53,7 @@ func (u *UseCases) LoadState() State {
 		state.Outdated = []Outdated{}
 	}
 	state.LastError = compactProblem(state.LastError)
+	state.Self.LastError = compactProblem(state.Self.LastError)
 
 	return state
 }
@@ -72,18 +73,59 @@ func (u *UseCases) SaveState(state State) error {
 // Check performs a full update check and persists the result. fresh asks the
 // tool source to bypass remote version caches for a user-requested check.
 func (u *UseCases) Check(ctx context.Context, fresh bool) State {
-	now := time.Now
+	state := u.LoadState()
+	state = u.checkSelf(ctx, state)
+	state = u.checkTools(ctx, state, fresh)
+	u.persist(state)
+
+	return state
+}
+
+// CheckTools checks mise tool updates only. The cached Steward self-update
+// state is preserved so the two checks stay independent.
+func (u *UseCases) CheckTools(ctx context.Context, fresh bool) State {
+	state := u.LoadState()
+	state = u.checkTools(ctx, state, fresh)
+	u.persist(state)
+
+	return state
+}
+
+// CheckSelf checks for a newer Steward release only. Cached tool updates are
+// preserved.
+func (u *UseCases) CheckSelf(ctx context.Context) State {
+	state := u.LoadState()
+	state = u.checkSelf(ctx, state)
+	u.persist(state)
+
+	return state
+}
+
+func (u *UseCases) now() time.Time {
 	if u.Now != nil {
-		now = u.Now
+		return u.Now()
 	}
-	state := State{
-		LastCheck: now().UTC(),
-		Outdated:  []Outdated{},
+
+	return time.Now()
+}
+
+func (u *UseCases) persist(state State) {
+	if u.States == nil {
+		return
+	}
+	if err := u.SaveState(state); err != nil {
+		log.Printf("save update state: %v", err)
+	}
+}
+
+func (u *UseCases) checkSelf(ctx context.Context, state State) State {
+	state.Self = SelfStatus{
+		Current:   u.Version,
+		LastCheck: u.now().UTC(),
 	}
 	var problems []string
-
-	state.Self = SelfStatus{Current: u.Version}
 	selfCtx, cancelSelf := context.WithTimeout(ctx, selfCheckTimeout)
+	defer cancelSelf()
 	if u.Versions != nil {
 		state.Self.ReleaseVerified = u.Versions.VersionExists(selfCtx, u.Version)
 	}
@@ -102,47 +144,53 @@ func (u *UseCases) Check(ctx context.Context, fresh bool) State {
 			}
 		}
 	}
-	cancelSelf()
-
-	if u.Tools == nil || !u.Tools.Installed() {
-		problems = append(problems, "mise is not installed")
-	} else {
-		toolCtx, cancelTools := context.WithTimeout(ctx, toolCheckTimeout)
-		outdated, err := u.Tools.OutdatedGlobal(toolCtx, fresh)
-		cancelTools()
-		if err != nil {
-			problems = append(problems, compactProblem(err.Error()))
-		} else if outdated != nil {
-			state.Outdated = outdated
-		}
-	}
 	if len(problems) > 0 {
-		state.LastError = strings.Join(problems, "; ")
-	}
-	if u.States != nil {
-		if err := u.SaveState(state); err != nil {
-			log.Printf("save update state: %v", err)
-		}
+		state.Self.LastError = strings.Join(problems, "; ")
 	}
 
 	return state
 }
 
-// CheckIfDue runs Check when forced or when the last check is at least the interval old.
-// Forced checks also bypass remote version caches.
-func (u *UseCases) CheckIfDue(ctx context.Context, force bool) (State, bool) {
-	if !force {
-		current := u.LoadState()
-		now := time.Now()
-		if u.Now != nil {
-			now = u.Now()
-		}
-		if !Due(current.LastCheck, now) {
-			return current, false
-		}
+func (u *UseCases) checkTools(ctx context.Context, state State, fresh bool) State {
+	state.LastCheck = u.now().UTC()
+	state.Outdated = []Outdated{}
+	state.LastError = ""
+	if u.Tools == nil || !u.Tools.Installed() {
+		state.LastError = "mise is not installed"
+
+		return state
+	}
+	toolCtx, cancelTools := context.WithTimeout(ctx, toolCheckTimeout)
+	outdated, err := u.Tools.OutdatedGlobal(toolCtx, fresh)
+	cancelTools()
+	if err != nil {
+		state.LastError = compactProblem(err.Error())
+	} else if outdated != nil {
+		state.Outdated = outdated
 	}
 
-	return u.Check(ctx, force), true
+	return state
+}
+
+// CheckIfDue runs each check that is due (or both when forced). Forced checks
+// also bypass remote version caches.
+func (u *UseCases) CheckIfDue(ctx context.Context, force bool) (State, bool) {
+	state := u.LoadState()
+	now := u.now()
+	toolsDue := force || Due(state.LastCheck, now)
+	selfDue := force || Due(state.Self.LastCheck, now)
+	if !toolsDue && !selfDue {
+		return state, false
+	}
+	if selfDue {
+		state = u.checkSelf(ctx, state)
+	}
+	if toolsDue {
+		state = u.checkTools(ctx, state, force)
+	}
+	u.persist(state)
+
+	return state, true
 }
 
 // InstallSelfUpdate downloads and stages the latest Steward release, then
@@ -177,6 +225,7 @@ func (u *UseCases) InstallSelfUpdate() (SelfUpdateResult, error) {
 	state.Self.Version = ""
 	state.Self.Current = release.Version
 	state.Self.ReleaseVerified = true
+	state.Self.LastError = ""
 	if err := u.SaveState(state); err != nil {
 		log.Printf("save update state: %v", err)
 	}

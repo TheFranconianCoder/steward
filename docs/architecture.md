@@ -34,10 +34,10 @@ Each feature is a flat vertical slice with `entity.go`, `boundaries.go`, and `us
 
 - `internal/features/appconfig`: Steward's own `Config`, validation, persistence, and an `AutoStart` port applied when saving.
 - `internal/features/environment`: Steward runtime environment summary (`GetAppInfo`) and mise installation (`InstallMise`). Ports: `Mise`, `Portier`, `Updates`, `Host`.
-- `internal/features/mise`: mise installation/version/CLI operations, global tool records, outdated tools, package snapshots, tool upgrades, and Portier re-registration after tool updates. Ports include `CLI`, `Updates`, `Portier`, `Notifier`.
+- `internal/features/mise`: mise installation/version/CLI operations, global tool records, outdated tools, package snapshots (with `UpdateCount` covering managed tool updates only), tool upgrades, and Portier re-registration after tool updates. Ports include `CLI`, `Updates`, `Portier`, `Notifier`.
 - `internal/features/miseconfig`: local mise TOML config model, validation, and file use cases.
 - `internal/features/portier`: Portier config, app manifests, runtime status, install/control/open, native tool probing, and registering mise tools as Portier apps. Ports include `ConfigRepository`, `CLI`, `ToolResolver`, `Browser`, `CommandExecutor`, `Host`.
-- `internal/features/updates`: cached update state, periodic update checks, version comparison, and self-update installation. Ports include `ToolUpdateSource`, `ReleaseChecker`, `VersionVerifier`, `StateRepository`, `SelfInstaller`, `ReopenMarker`, `SelfUpdateNotifier`, `TrayEnvironment`.
+- `internal/features/updates`: cached update state, independent mise tool and Steward release checks with separate `LastCheck`/`LastError` metadata, version comparison, and self-update installation. Ports include `ToolUpdateSource`, `ReleaseChecker`, `VersionVerifier`, `StateRepository`, `SelfInstaller`, `ReopenMarker`, `SelfUpdateNotifier`, `TrayEnvironment`.
 
 Feature entities and result models carry no serialization tags. Persistence and external wire shapes belong to adapters/gateways.
 

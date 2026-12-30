@@ -120,7 +120,7 @@ func TestCheckCachesAndDetectsRelease(t *testing.T) {
 	uc.Tools = &fakeToolSource{installed: false}
 	uc.Releases = &fakeReleases{err: errors.New("offline")}
 	forced, ran := uc.CheckIfDue(context.Background(), true)
-	if !ran || !strings.Contains(forced.LastError, "mise is not installed") || !strings.Contains(forced.LastError, "offline") {
+	if !ran || !strings.Contains(forced.LastError, "mise is not installed") || !strings.Contains(forced.Self.LastError, "offline") {
 		t.Fatalf("forced check should run and report failures: ran=%v state=%+v", ran, forced)
 	}
 	tools = &fakeToolSource{installed: true}
@@ -143,8 +143,8 @@ func TestCheckCollectsErrors(t *testing.T) {
 	if state.Outdated == nil || len(state.Outdated) != 0 {
 		t.Fatalf("outdated should be an empty slice: %#v", state.Outdated)
 	}
-	if !strings.Contains(state.LastError, "mise is not installed") || !strings.Contains(state.LastError, "release lookup failed") {
-		t.Fatalf("errors not collected: %q", state.LastError)
+	if !strings.Contains(state.LastError, "mise is not installed") || !strings.Contains(state.Self.LastError, "release lookup failed") {
+		t.Fatalf("errors not collected: tools=%q self=%q", state.LastError, state.Self.LastError)
 	}
 	if state.Self.Available || state.UpdateCount() != 0 {
 		t.Fatalf("unexpected update state: %+v", state)
@@ -177,5 +177,43 @@ func TestCheckKeepsSelfStatusWhenToolsTimeOut(t *testing.T) {
 	}
 	if !strings.Contains(state.LastError, "context deadline exceeded") {
 		t.Fatalf("tool timeout not reported: %q", state.LastError)
+	}
+}
+
+func TestCheckToolsAndCheckSelfStayIndependent(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	tools := &fakeToolSource{installed: true, outdated: []Outdated{{Name: "node", Latest: "24.1.0"}}}
+	releases := &fakeReleases{info: &ReleaseInfo{Version: "0.3.0"}}
+	states := &memoryStates{}
+	uc := New(Dependencies{
+		Tools:    tools,
+		Releases: releases,
+		Versions: fakeVersions{ok: true},
+		States:   states,
+		Version:  "0.2.0",
+	})
+	uc.Now = func() time.Time { return now }
+
+	state := uc.CheckTools(context.Background(), true)
+	if releases.calls != 0 {
+		t.Fatalf("tool check called release checker %d times", releases.calls)
+	}
+	if len(state.Outdated) != 1 || state.Self.Available {
+		t.Fatalf("unexpected tool-only state: %+v", state)
+	}
+	if !state.LastCheck.Equal(now) || !state.Self.LastCheck.IsZero() {
+		t.Fatalf("tool check timestamps: tools=%v self=%v", state.LastCheck, state.Self.LastCheck)
+	}
+
+	uc.Now = func() time.Time { return now.Add(time.Minute) }
+	state = uc.CheckSelf(context.Background())
+	if tools.calls != 1 {
+		t.Fatalf("self check called tool source %d times", tools.calls)
+	}
+	if len(state.Outdated) != 1 || !state.Self.Available || state.Self.Version != "0.3.0" {
+		t.Fatalf("unexpected self-only state: %+v", state)
+	}
+	if !state.LastCheck.Equal(now) || !state.Self.LastCheck.Equal(now.Add(time.Minute)) {
+		t.Fatalf("independent timestamps: tools=%v self=%v", state.LastCheck, state.Self.LastCheck)
 	}
 }

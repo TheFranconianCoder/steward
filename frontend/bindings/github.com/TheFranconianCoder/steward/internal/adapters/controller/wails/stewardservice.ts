@@ -23,7 +23,15 @@ export function CheckNativePortierTool(tool: string): $CancellablePromise<boolea
 }
 
 /**
- * CheckUpdates runs a fresh update check and returns the new snapshot.
+ * CheckSelfUpdate runs a fresh Steward release check and returns the refreshed
+ * package snapshot. It is independent of the mise tool update check.
+ */
+export function CheckSelfUpdate(): $CancellablePromise<wails$0.PackageSnapshot> {
+    return $Call.ByID(3185397945);
+}
+
+/**
+ * CheckUpdates runs a fresh mise tool update check and returns the new snapshot.
  */
 export function CheckUpdates(): $CancellablePromise<wails$0.PackageSnapshot> {
     return $Call.ByID(2857541596);

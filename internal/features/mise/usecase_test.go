@@ -124,10 +124,26 @@ func (s stubPortier) RegisterManifest(context.Context, string) (string, error) {
 type blockingUpdates struct{}
 
 func (b blockingUpdates) LoadState() UpdateState { return UpdateState{Outdated: []Outdated{}} }
-func (b blockingUpdates) Check(ctx context.Context) UpdateState {
+func (b blockingUpdates) CheckTools(ctx context.Context) UpdateState {
 	<-ctx.Done()
 
 	return UpdateState{Outdated: []Outdated{}, LastError: ctx.Err().Error()}
+}
+
+func TestSnapshotUpdateCountExcludesSelfUpdate(t *testing.T) {
+	cli := &fakeCLI{binary: "/usr/bin/mise", versions: "2026.12.15"}
+	current := "24.0.0"
+	uc := New(Dependencies{CLI: cli})
+	snapshot := uc.buildSnapshot(context.Background(), UpdateState{
+		Outdated: []Outdated{{Name: "node", Latest: "24.1.0", Current: &current}},
+		Self:     SelfStatus{Available: true, Version: "0.3.0"},
+	})
+	if snapshot.UpdateCount != 1 {
+		t.Fatalf("update count = %d, want 1 tool update", snapshot.UpdateCount)
+	}
+	if !snapshot.Self.Available {
+		t.Fatal("self-update state must remain available")
+	}
 }
 
 func TestCheckUpdatesKeepsToolsAfterCheckTimeout(t *testing.T) {

@@ -24,7 +24,7 @@ func TestUpdatesStateRepositoryRoundTripAndFallback(t *testing.T) {
 			Name: "node", Requested: "24", Current: &current, Latest: "24.1.0",
 			Source: &updates.ToolSource{Type: "mise.toml", Path: "/home/me/.config/mise/config.toml"},
 		}},
-		Self:      updates.SelfStatus{ReleaseVerified: true, Current: "0.1.0", Available: true, Version: "0.2.0", AssetName: "steward-linux-amd64"},
+		Self:      updates.SelfStatus{ReleaseVerified: true, Current: "0.1.0", Available: true, Version: "0.2.0", AssetName: "steward-linux-amd64", LastCheck: when.Add(time.Hour), LastError: "self check error"},
 		LastError: "some error",
 	}
 	if err := repo.Save(want); err != nil {

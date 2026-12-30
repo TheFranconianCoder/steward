@@ -246,11 +246,15 @@ func (t *trayApp) updateLoop() {
 		}
 		state := t.updates.LoadState()
 		now := time.Now()
-		if updates.Due(state.LastCheck, now) {
+		if updates.Due(state.LastCheck, now) || updates.Due(state.Self.LastCheck, now) {
 			t.runCheck(false)
 			state = t.updates.LoadState()
 		}
-		wait := max(time.Until(updates.NextDue(state.LastCheck, time.Now())), time.Second)
+		next := updates.NextDue(state.LastCheck, time.Now())
+		if selfNext := updates.NextDue(state.Self.LastCheck, time.Now()); selfNext.Before(next) {
+			next = selfNext
+		}
+		wait := max(time.Until(next), time.Second)
 		timer := time.NewTimer(wait)
 		select {
 		case <-t.ctx.Done():

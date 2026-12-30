@@ -225,6 +225,8 @@ export interface SelfStatus {
     "notes"?: string;
     "publishedAt"?: string;
     "assetName"?: string;
+    "lastCheck": string;
+    "lastError"?: string;
 }
 
 /**

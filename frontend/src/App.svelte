@@ -427,6 +427,7 @@
     </div>
 {:else}
     <AppLayout
+        class={snapshot.self.available ? 'app-layout--update' : ''}
         sidebarWidth="232px"
         padding="md"
         brandIcon="/appicon.svg"

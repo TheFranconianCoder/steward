@@ -51,8 +51,10 @@
     let saving = $state(false);
     let error = $state('');
     let refreshing = $state(false);
+    let checkingSelf = $state(false);
     let updatingSelf = $state(false);
     let updateError = $state('');
+    let updateNotice = $state('');
 
     const hasChanges = $derived(JSON.stringify(draft) !== baseline);
 
@@ -111,10 +113,35 @@
         }
     }
 
+    async function checkSelfUpdate(): Promise<void> {
+        if (checkingSelf) return;
+        checkingSelf = true;
+        updateError = '';
+        updateNotice = '';
+        const startedAt = performance.now();
+        try {
+            const next = await StewardService.CheckSelfUpdate();
+            onSnapshot(next);
+            if (next.self.lastError) {
+                updateError = next.self.lastError;
+            } else if (next.self.available) {
+                updateNotice = `Steward ${formatVersion(next.self.version ?? '')} is available.`.trim();
+            } else {
+                updateNotice = 'Steward is up to date.';
+            }
+        } catch (err) {
+            updateError = errorText(err);
+        } finally {
+            await ensureMinimumBusy(startedAt);
+            checkingSelf = false;
+        }
+    }
+
     async function installSelfUpdate(): Promise<void> {
         if (updatingSelf) return;
         updatingSelf = true;
         updateError = '';
+        updateNotice = '';
         const startedAt = performance.now();
         try {
             const result = await StewardService.InstallSelfUpdate();
@@ -268,8 +295,10 @@
                 <div class="settings-self-update__status">
                     {#if snapshot.self.available}
                         <Badge tone="accent">Update available</Badge>
-                    {:else}
+                    {:else if snapshot.self.lastCheck && !snapshot.self.lastError}
                         <Badge tone="success">Up to date</Badge>
+                    {:else}
+                        <Badge>Not checked yet</Badge>
                     {/if}
                 </div>
             </div>
@@ -287,17 +316,28 @@
                     {/if}
                 </p>
                 <span class="settings-self-update__meta">
-                    Last checked {formatRelativeTime(snapshot.checkedAt)}
+                    Last checked {formatRelativeTime(snapshot.self.lastCheck)}
                 </span>
+                {#if snapshot.self.lastError}
+                    <Alert tone="warning" title="Update check reported a problem">
+                        {snapshot.self.lastError}
+                    </Alert>
+                {/if}
+                {#if updateNotice}
+                    <Alert tone="info">{updateNotice}</Alert>
+                {/if}
                 {#if snapshot.self.available}
                     {#if snapshot.self.notes}
                         <pre class="settings-release-notes">{snapshot.self.notes}</pre>
                     {/if}
-                    <div class="settings-self-update__actions">
+                {/if}
+                <div class="settings-self-update__actions">
+                    {#if snapshot.self.available}
                         <Button
                             loading={updatingSelf}
                             variant="primary"
                             size="sm"
+                            disabled={checkingSelf}
                             onclick={installSelfUpdate}
                         >
                             <Icon name="download" size={14} />
@@ -309,8 +349,18 @@
                                 Release
                             </Button>
                         {/if}
-                    </div>
-                {/if}
+                    {/if}
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={checkingSelf}
+                        disabled={updatingSelf}
+                        onclick={() => void checkSelfUpdate()}
+                    >
+                        <Icon name="refresh" size={13} />
+                        Check now
+                    </Button>
+                </div>
                 {#if updateError}
                     <Alert tone="danger" title="Steward update failed">{updateError}</Alert>
                 {/if}

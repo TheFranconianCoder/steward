@@ -22,6 +22,8 @@ type SelfStatus struct {
 	Notes           string
 	PublishedAt     string
 	AssetName       string
+	LastCheck       time.Time
+	LastError       string
 }
 
 // UpdateState is the periodic update state consumed by package workflows.
@@ -99,7 +101,7 @@ type CLI interface {
 // Updates is the outgoing boundary for cached and fresh update state.
 type Updates interface {
 	LoadState() UpdateState
-	Check(ctx context.Context) UpdateState
+	CheckTools(ctx context.Context) UpdateState
 }
 
 // Portier is the outgoing boundary for Portier app lookup and re-registration.

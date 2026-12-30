@@ -419,7 +419,7 @@
     <PageHeader
         eyebrow="Package manager"
         title="Updates"
-        description="Installed mise tools, pending upgrades and Steward's own release state — all local, with updates fetched every 6 hours."
+        description="Installed mise tools and pending upgrades — all local, with tool updates checked every 6 hours."
     >
         {#snippet actions()}
             <Button variant="secondary" loading={checking} onclick={() => checkNow()}>
